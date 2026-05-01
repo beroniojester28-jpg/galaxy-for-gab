@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Space Scan | Gabriela</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; font-family: 'Courier New', monospace; }
+        canvas { display: block; }
+        #overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #fff;
+            pointer-events: none;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.75);
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid rgba(0, 242, 255, 0.5);
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.4);
+            backdrop-filter: blur(10px);
+        }
+        .xray-line {
+            width: 100%;
+            height: 4px;
+            background: #00f2ff;
+            position: absolute;
+            top: 0;
+            left: 0;
+            box-shadow: 0 0 15px #00f2ff;
+            animation: scanLine 5s infinite linear;
+        }
+        @keyframes scanLine {
+            0% { top: 0; opacity: 0; }
+            50% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        h1 { font-size: 1.4rem; margin: 10px 0; letter-spacing: 4px; color: #00f2ff; text-shadow: 0 0 10px #00f2ff; }
+        p { font-size: 1.1rem; color: #fff; margin: 5px 0; }
+        .flower { font-size: 35px; margin-top: 15px; display: inline-block; filter: drop-shadow(0 0 8px #00f2ff); }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div class="xray-line"></div>
+        <h1>SYSTEM: COSMIC RADIOLOGY</h1>
+        <h1>TARGET: GABRIELA</h1>
+        <hr style="border: 0.5px solid rgba(0, 242, 255, 0.3);">
+        <p>Hoping you have a good night.</p>
+        <div class="flower">🌸 🪐 🌻 🚀 ☄️</div>
+        <p>☺️</p>
+    </div>
+
+    <script>
+        let scene, camera, renderer, clock, starField, galaxyStars;
+        let asteroids = [], ships = [], persons = [];
+
+        function init() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 2000);
+            camera.position.set(0, 20, 100);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            const ambientLight = new THREE.AmbientLight(0x111122, 1);
+            scene.add(ambientLight);
+
+            const pointLight = new THREE.PointLight(0x00f2ff, 2, 500);
+            pointLight.position.set(50, 50, 50);
+            scene.add(pointLight);
+
+            createMovingStars();
+            createGalaxy();
+            createAsteroids();
+            createShips();
+            createMovingPeople();
+
+            animate();
+        }
+
+        function createMovingStars() {
+            const starGeo = new THREE.BufferGeometry();
+            const positions = [];
+            for (let i = 0; i < 4000; i++) {
+                positions.push(Math.random() * 1000 - 500);
+                positions.push(Math.random() * 1000 - 500);
+                positions.push(Math.random() * 2000 - 1000);
+            }
+            starGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.7, transparent: true });
+            starField = new THREE.Points(starGeo, starMaterial);
+            scene.add(starField);
+        }
+
+        function createGalaxy() {
+            const galaxyGeo = new THREE.BufferGeometry();
+            const positions = [], colors = [];
+            for (let i = 0; i < 15000; i++) {
+                const progress = i / 15000;
+                const angle = progress * Math.PI * 8;
+                const distance = progress * 150;
+                positions.push(Math.cos(angle) * distance + (Math.random()-0.5)*15);
+                positions.push((Math.random()-0.5)*10);
+                positions.push(Math.sin(angle) * distance + (Math.random()-0.5)*15);
+                const color = new THREE.Color(0x00f2ff).lerp(new THREE.Color(0x4400ff), progress);
+                colors.push(color.r, color.g, color.b);
+            }
+            galaxyGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            galaxyGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            galaxyStars = new THREE.Points(galaxyGeo, new THREE.PointsMaterial({ size: 0.15, vertexColors: true, blending: THREE.AdditiveBlending }));
+            galaxyStars.position.y = -40;
+            scene.add(galaxyStars);
+        }
+
+        function createAsteroids() {
+            const astGeo = new THREE.IcosahedronGeometry(1, 0);
+            const astMat = new THREE.MeshPhongMaterial({ color: 0x444444, flatShading: true });
+            for (let i = 0; i < 40; i++) {
+                const mesh = new THREE.Mesh(astGeo, astMat);
+                mesh.position.set(Math.random()*200-100, Math.random()*100-50, Math.random()*200-100);
+                mesh.scale.setScalar(Math.random() * 3);
+                mesh.userData.rotationSpeed = Math.random() * 0.02;
+                asteroids.push(mesh);
+                scene.add(mesh);
+            }
+        }
+
+        function createShips() {
+            const shipBodyGeo = new THREE.ConeGeometry(1, 4, 4);
+            const shipMat = new THREE.MeshPhongMaterial({ color: 0x00f2ff, wireframe: true });
+            for (let i = 0; i < 5; i++) {
+                const ship = new THREE.Mesh(shipBodyGeo, shipMat);
+                ship.position.set(Math.random()*100-50, Math.random()*50-25, Math.random()*100-50);
+                ship.rotation.z = Math.PI / 2;
+                ship.userData.speed = 0.2 + Math.random() * 0.3;
+                ships.push(ship);
+                scene.add(ship);
+            }
+        }
+
+        function createMovingPeople() {
+            const pMat = new THREE.PointsMaterial({ color: 0x00f2ff, size: 0.4 });
+            for (let p = 0; p < 8; p++) {
+                const pGeo = new THREE.BufferGeometry();
+                const pos = [];
+                for(let i=0; i<30; i++) pos.push((Math.random()-0.5), Math.random()*2.5, (Math.random()-0.5));
+                pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+                const person = new THREE.Points(pGeo, pMat);
+                person.position.set(Math.random()*60-30, -10, Math.random()*60-30);
+                person.userData.vel = new THREE.Vector2((Math.random()-0.5)*0.1, (Math.random()-0.5)*0.1);
+                persons.push(person);
+                scene.add(person);
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+
+            const starPos = starField.geometry.getAttribute('position');
+            for (let i = 0; i < starPos.count; i++) {
+                let z = starPos.getZ(i);
+                z -= 2; if (z < -1000) z = 1000;
+                starPos.setZ(i, z);
+            }
+            starPos.needsUpdate = true;
+
+            galaxyStars.rotation.y += 0.001;
+
+            asteroids.forEach(a => {
+                a.rotation.x += a.userData.rotationSpeed;
+                a.rotation.y += a.userData.rotationSpeed;
+                a.position.z -= 0.1; if (a.position.z < -150) a.position.z = 150;
+            });
+
+            ships.forEach(s => {
+                s.position.x += s.userData.speed;
+                if (s.position.x > 150) s.position.x = -150;
+                s.rotation.y += 0.01;
+            });
+
+            persons.forEach(p => {
+                p.position.x += p.userData.vel.x;
+                p.position.z += p.userData.vel.y;
+                if (Math.abs(p.position.x) > 50) p.userData.vel.x *= -1;
+                if (Math.abs(p.position.z) > 50) p.userData.vel.y *= -1;
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        init();
+    </script>
+</body>
+</html>
